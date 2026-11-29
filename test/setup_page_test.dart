@@ -132,7 +132,13 @@ void main() {
         expect(layout.crossAxisCount, numTeams);
 
         // Every empty grid square shows "Pick: " with no player name yet.
-        expect(find.text('Pick: '), findsNWidgets(numTeams * 10));
+        expect(
+          find.byWidgetPredicate(
+                (widget) => widget.key is ValueKey<String> &&
+                (widget.key as ValueKey<String>).value.startsWith('Grid '),
+          ),
+          findsNWidgets(numTeams * 10),
+        );
       });
     }
   });

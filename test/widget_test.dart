@@ -43,7 +43,7 @@ void main() {
     final grid1 = find.byKey(Key('Grid 0'));
     final Text textGrid1 = tester.widget<Text>(grid1);
     final String? actualTextGrid1 = textGrid1.data;
-    expect(actualTextGrid1, "Pick: Kevin Garnett");
+    expect(actualTextGrid1, "Kevin Garnett");
 
     await tester.enterText(expectedTextField, 'helloworld');
     await tester.pump(); 
@@ -54,7 +54,7 @@ void main() {
     Finder grid2 = find.byKey(Key('Grid 1'));
     Text textGrid2 = tester.widget<Text>(grid2);
     String? actualTextGrid2 = textGrid2.data;
-    expect(actualTextGrid2, "Pick: ");
+    expect(actualTextGrid2, "");
 
     await tester.enterText(expectedTextField, '18290');
     await tester.pump(); 
@@ -64,7 +64,7 @@ void main() {
 
     textGrid2 = tester.widget<Text>(grid2);
     actualTextGrid2 = textGrid2.data;
-    expect(actualTextGrid2, "Pick: Sam Cassell");
+    expect(actualTextGrid2, "Sam Cassell");
 
     await tester.pump(const Duration(seconds: 500));
   });
@@ -85,7 +85,7 @@ void main() {
     final grid1 = find.byKey(Key('Grid 0'));
     final Text textGrid1 = tester.widget<Text>(grid1);
     final String? actualTextGrid1 = textGrid1.data;
-    expect(actualTextGrid1, "Pick: Kevin Garnett");
+    expect(actualTextGrid1, "Kevin Garnett");
 
     await tester.pump(const Duration(seconds: 500));
   });
@@ -106,7 +106,7 @@ void main() {
     final grid1 = find.byKey(Key('Grid 0'));
     final Text textGrid1 = tester.widget<Text>(grid1);
     final String? actualTextGrid1 = textGrid1.data;
-    expect(actualTextGrid1, "Pick: Kevin Garnett");
+    expect(actualTextGrid1, "Kevin Garnett");
 
     await tester.enterText(expectedTextField, '16010');
     await tester.pump();
@@ -117,7 +117,7 @@ void main() {
     final grid2 = find.byKey(Key('Grid 1'));
     Text textGrid2 = tester.widget<Text>(grid2);
     String? actualTextGrid2 = textGrid2.data;
-    expect(actualTextGrid2, "Pick: ");
+    expect(actualTextGrid2, "");
 
     await tester.enterText(expectedTextField, '18045');
     await tester.pump();
@@ -128,7 +128,7 @@ void main() {
     textGrid2 = tester.widget<Text>(grid2);
     actualTextGrid2 = textGrid2.data;
 
-    expect(actualTextGrid2, "Pick: Michael Redd");
+    expect(actualTextGrid2, "Michael Redd");
 
     await tester.pump(const Duration(seconds: 500));
   });
@@ -149,7 +149,7 @@ void main() {
     final grid1 = find.byKey(Key('Grid 0'));
     Text textGrid1 = tester.widget<Text>(grid1);
     String? actualTextGrid1 = textGrid1.data;
-    expect(actualTextGrid1, "Pick: Kevin Garnett");
+    expect(actualTextGrid1, "Kevin Garnett");
 
     final undoButton = find.byKey(Key('UndoPickButton'));
     await tester.tap(undoButton);
@@ -157,7 +157,7 @@ void main() {
 
     textGrid1 = tester.widget<Text>(grid1);
     actualTextGrid1 = textGrid1.data;
-    expect(actualTextGrid1, "Pick: ");
+    expect(actualTextGrid1, "");
 
     await tester.tap(undoButton);
     await tester.pump();
@@ -170,7 +170,7 @@ void main() {
 
     textGrid1 = tester.widget<Text>(grid1);
     actualTextGrid1 = textGrid1.data;
-    expect(actualTextGrid1, "Pick: Kevin Garnett");
+    expect(actualTextGrid1, "Kevin Garnett");
 
    await tester.pump(const Duration(seconds: 500));
   });

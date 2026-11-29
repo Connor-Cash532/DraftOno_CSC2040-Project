@@ -43,7 +43,9 @@ Future <List<HashMap<String, dynamic>>> readExcel() async { // Function reads th
 
     final score = points + rebounds * 1.2 + assists * 1.5;
 
-    if (score >= 30) {
+    if (score >= 40) {
+      playerGrades[id] = 'S';
+    } else if (score >= 30) {
       playerGrades[id] = 'A';
     } else if (score >= 23) {
       playerGrades[id] = 'B';
@@ -186,79 +188,212 @@ class _DraftPageState extends State<DraftPage> {
     _startTimer();
   }
 
-  // trading pick and money
+  // Trading pick and money
   Future<void> showTradeDialog() async {
-    final pickController = TextEditingController();
+    if (ind >= totalPicks) return;
+
+    final currentTeam = pickOwners[ind];
     final moneyController = TextEditingController();
 
-    // pause draft timer
+    // Find future picks owned by other teams
+    final availablePicks = [
+      for (int i = ind + 1; i < totalPicks; i++)
+        if (pickOwners[i] != currentTeam) i,
+    ];
+
+    if (availablePicks.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('No available picks to trade.'),
+        ),
+      );
+      moneyController.dispose();
+      return;
+    }
+
+    int selectedPick = availablePicks.first;
+    String? tradeError;
+
+    // Remember whether the timer was running
+    final wasRunning = tim?.isActive ?? false;
     tim?.cancel();
 
-    await showDialog(
+    final traded = await showDialog<bool>(
       context: context,
       builder: (dialogContext) {
-        return AlertDialog(
-          title: const Text('Trade Pick'),
-          content: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Text('Current Pick: ${ind + 1}'),
+        return StatefulBuilder(
+          builder: (context, setDialogState) {
+            final otherTeam = pickOwners[selectedPick];
 
-              // enter the later pick to trade for
-              TextField(
-                controller: pickController,
-                keyboardType: TextInputType.number,
-                decoration: const InputDecoration(
-                  labelText: 'Later Pick Number',
+            return AlertDialog(
+              title: const Text('Trade Pick'),
+              content: SizedBox(
+                width: 400,
+                child: SingleChildScrollView(
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'Current Pick #${ind + 1}: '
+                            '${widget.teams[currentTeam].name}',
+                        style: const TextStyle(
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
+
+                      const SizedBox(height: 20),
+                      const Text('Trade for:'),
+
+                      DropdownButton<int>(
+                        isExpanded: true,
+                        value: selectedPick,
+                        items: [
+                          for (final pick in availablePicks)
+                            DropdownMenuItem<int>(
+                              value: pick,
+                              child: Row(
+                                children: [
+                                  Icon(
+                                    Icons.circle,
+                                    color: widget
+                                        .teams[pickOwners[pick]].color,
+                                  ),
+                                  const SizedBox(width: 8),
+                                  Expanded(
+                                    child: Text(
+                                      'Pick #${pick + 1} - '
+                                          '${widget.teams[pickOwners[pick]].name}',
+                                      overflow: TextOverflow.ellipsis,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                        ],
+                        onChanged: (value) {
+                          if (value != null) {
+                            setDialogState(() {
+                              selectedPick = value;
+                              tradeError = null;
+                            });
+                          }
+                        },
+                      ),
+
+                      const SizedBox(height: 12),
+
+                      Text(
+                        '${widget.teams[otherTeam].name} has '
+                            '\$${teamBudgets[otherTeam].toStringAsFixed(2)}M available.',
+                      ),
+
+                      const SizedBox(height: 16),
+
+                      TextField(
+                        controller: moneyController,
+                        keyboardType: TextInputType.number,
+                        decoration: const InputDecoration(
+                          labelText: 'Money (in millions)',
+                          border: OutlineInputBorder(),
+                        ),
+                        onChanged: (_) {
+                          setDialogState(() => tradeError = null);
+                        },
+                      ),
+
+                      const SizedBox(height: 16),
+                      const Divider(),
+
+                      const Text(
+                        'Trade Summary',
+                        style: TextStyle(fontWeight: FontWeight.bold),
+                      ),
+
+                      const SizedBox(height: 8),
+
+                      Text(
+                        '${widget.teams[currentTeam].name} receives '
+                            'Pick #${selectedPick + 1} and '
+                            '\$${moneyController.text.isEmpty ? "0" : moneyController.text}M.',
+                      ),
+
+                      const SizedBox(height: 8),
+
+                      Text(
+                        '${widget.teams[otherTeam].name} receives '
+                            'Pick #${ind + 1}.',
+                      ),
+
+                      if (tradeError != null)
+                        Padding(
+                          padding: const EdgeInsets.only(top: 12),
+                          child: Text(
+                            tradeError!,
+                            style: const TextStyle(color: Colors.red),
+                          ),
+                        ),
+                    ],
+                  ),
                 ),
               ),
 
-              // enter the money in the trade
-              TextField(
-                controller: moneyController,
-                keyboardType: TextInputType.number,
-                decoration: const InputDecoration(
-                  labelText: 'Money (in millions)',
+              actions: [
+                TextButton(
+                  onPressed: () {
+                    Navigator.pop(dialogContext, false);
+                  },
+                  child: const Text('Cancel'),
                 ),
-              ),
-            ],
-          ),
-          actions: [
-            TextButton(
-              onPressed: () {
-                Navigator.pop(dialogContext);
-              },
-              child: const Text('Cancel'),
-            ),
-            TextButton(
-              onPressed: () {
-                final pickNumber = int.tryParse(pickController.text);
-                final money = int.tryParse(moneyController.text);
-                if (pickNumber == null || money == null) return;
-                // converts the pick number to index
-                final success = tradePicks(pickNumber - 1, money);
-                // closes the popup when the trade succeeds
-                if (success) {
-                  Navigator.pop(dialogContext);
-                }
-              },
-              child: const Text('Confirm Trade'),
-            ),
-          ],
+
+                ElevatedButton(
+                  onPressed: () {
+                    final money = int.tryParse(
+                      moneyController.text.trim(),
+                    );
+
+                    if (money == null || money <= 0) {
+                      setDialogState(() {
+                        tradeError = 'Enter a positive whole number.';
+                      });
+                      return;
+                    }
+
+                    if (money > teamBudgets[otherTeam]) {
+                      setDialogState(() {
+                        tradeError = 'This team does not have enough money.';
+                      });
+                      return;
+                    }
+
+                    final success = tradePicks(selectedPick, money);
+
+                    if (success) {
+                      Navigator.pop(dialogContext, true);
+                    } else {
+                      setDialogState(() {
+                        tradeError = 'This trade is not valid.';
+                      });
+                    }
+                  },
+                  child: const Text('Confirm Trade'),
+                ),
+              ],
+            );
+          },
         );
       },
     );
 
-    // restarts the timer only if it isn't already running
-    if (mounted && (tim == null || !tim!.isActive)) {
+    // Resume the timer after cancellation only if it was running before
+    if (mounted && traded != true && wasRunning) {
       _startTimer();
     }
 
-    pickController.dispose();
     moneyController.dispose();
   }
 
-  // snake draft order
+  // Snake draft order
   int teamIndexForPick(int pickIndex) {
     final round = pickIndex ~/ numTeams;
     final position = pickIndex % numTeams;
@@ -487,16 +622,33 @@ class _DraftPageState extends State<DraftPage> {
                     : null,
                 borderRadius: BorderRadius.circular(10.0), // rounds the edges for the grid item
               ),
-              child: Center( // grid item contnet
-                child: Column(
+              child: Center(
+                child: Row(
                   mainAxisAlignment: MainAxisAlignment.center,
                   children: [
+                    SizedBox(
+                      width: 38,
+                      child: Text(
+                        '#${pickIndex + 1}',
+                        textAlign: TextAlign.center,
+                        style: TextStyle(
+                          color: isPicked ? Colors.white : Colors.black54,
+                          fontSize: 12,
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
+                    ),
+                    Expanded(
+                      child: Column(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
                     Text(
-                      "Pick: " + playerNames[pickIndex],
+                      isPicked ? playerNames[pickIndex] : '',
                       key: Key("Grid $index"),
                       style: TextStyle(
                         color: isPicked ? Colors.white : Colors.black87,
-                        fontSize: 13,
+                        fontSize: 15,
+                        fontWeight: FontWeight.bold,
                       ),
                       overflow: TextOverflow.ellipsis,
                     ),
@@ -507,24 +659,37 @@ class _DraftPageState extends State<DraftPage> {
                         style: const TextStyle(
                           color: Colors.white,
                           fontSize: 10,
+                              ),
+                            ),
+                          ],
                         ),
                       ),
-                    if (isPicked)
-                      Text(
-                        'Grade: ${playerRatings[pickIndex] ?? "N/A"}',
+                if (isPicked)
+                Container(
+                width: 30,
+                height: 30,
+                margin: const EdgeInsets.only(right: 8),
+                alignment: Alignment.center,
+                decoration: BoxDecoration
+                  (color: Colors.black26,
+                  borderRadius: BorderRadius.circular(6),
+                ),
+                child: Text(
+                 playerRatings[pickIndex] ?? 'N/A',
                         style: const TextStyle(
                           color: Colors.white,
-                          fontSize: 8,
+                          fontSize: 20,
                           fontWeight: FontWeight.bold,
                         ),
                       ),
+                    ),
                   ],
                 ),
               ),
             ),
           );
-        },
-      );
+          },
+        );
 
   void _startTimer(){
       tim?.cancel();
@@ -741,9 +906,10 @@ class _DraftPageState extends State<DraftPage> {
                 timerB(context),
                                   ],
                                 ),
-                              ],
-                            ),
+                              ),
+                            ],
                           ),
+                        ),
                       );
                     }
                   }
