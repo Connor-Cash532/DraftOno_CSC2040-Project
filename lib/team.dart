@@ -10,11 +10,26 @@ class Team {
 }
 
 // One distinct color per team slot (team 1 = red, team 2 = blue, ...).
-// Five colors because the draft supports up to five teams.
+// Added 8 colors for variety.
+// Teams pick their color of choice.
 const List<Color> teamColors = [
   Colors.red,
   Colors.blue,
   Colors.green,
   Colors.purple,
   Colors.orange,
+  Colors.teal,
+  Colors.pink,
+  Colors.indigo,
+];
+
+const List<String> teamColorNames = [
+  'Red',
+  'Blue',
+  'Green',
+  'Purple',
+  'Orange',
+  'Teal',
+  'Pink',
+  'Indigo',
 ];
