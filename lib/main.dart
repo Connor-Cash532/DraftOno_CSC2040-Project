@@ -7,6 +7,7 @@ import 'package:draft_ono_app/submit_pick_widget.dart';
 import 'package:draft_ono_app/team_headers.dart';
 import 'package:draft_ono_app/timer_widg.dart';
 import 'package:draft_ono_app/trade_widg.dart';
+import 'package:draft_ono_app/undo_button.dart';
 import 'package:flutter/services.dart' show rootBundle;
 import 'package:flutter/material.dart';
 import 'package:excel_plus/excel_plus.dart' hide Border;
@@ -201,19 +202,6 @@ class _DraftPageState extends State<DraftPage> {
       return numTeams - 1 - position;
     }
   }
-  String checkIDPlayer(String id){
-    if(ids.containsKey(id)){
-      return ids[id] ?? 'Temp';
-    }
-    return "Temp";
-  }
-
-  int checkIDSalary(String id){
-    if(salary.containsKey(id)){
-      return salary[id] ?? 0;
-    }
-    return -1;
-  }
 
   late TextEditingController _controller;
 
@@ -268,6 +256,21 @@ class _DraftPageState extends State<DraftPage> {
   String player = "";
   int playerSalary = 0;
   int teamNum = 0;
+
+  String checkIDPlayer(String id){
+    if(ids.containsKey(id)){
+      return ids[id] ?? 'Temp';
+    }
+    return "Temp";
+  }
+
+  int checkIDSalary(String id){
+    if(salary.containsKey(id)){
+      return salary[id] ?? 0;
+    }
+    return -1;
+  }
+
   // Handles player selection for both Enter and Make Pick.
   void makePick() {
     tempId = idController.text.trim();
@@ -357,6 +360,34 @@ class _DraftPageState extends State<DraftPage> {
   int get MAX_SECONDS => widget.maxSeconds; // set on the setup page (was a constant 120)
   Timer? tim;
 
+  void _undoPickFunctionality(){
+    if (actionHistory.isEmpty) return;
+      final lastAction = actionHistory.removeLast();
+
+      if (lastAction == 'trade') {
+        undoTrade();
+      } else if (lastAction == 'pick' && ind > 0) {
+        setState(() {
+          ind--;
+
+          final lastId = draftedIds.removeLast();
+          final team = pickOwners[ind];
+          final amount = checkIDSalary(lastId);
+
+          if (amount >= 0) {
+            teamBudgets[team] += amount / 1000000.0;
+          }
+
+          playerNames[ind] = '';
+          playerIds.remove(ind);
+          playerRatings.remove(ind);
+          chosenPlayers.remove(lastId);
+        });
+
+        _resetTimer();
+        _startTimer();
+      }
+  }
     
   @override
   Widget build(BuildContext context) {
@@ -393,39 +424,7 @@ class _DraftPageState extends State<DraftPage> {
 
                 const SizedBox(width: 5),
 
-                TextButton(
-                  key: const Key('UndoPickButton'),
-                  onPressed: () {
-                    if (actionHistory.isEmpty) return;
-
-                    final lastAction = actionHistory.removeLast();
-
-                    if (lastAction == 'trade') {
-                      undoTrade();
-                    } else if (lastAction == 'pick' && ind > 0) {
-                      setState(() {
-                        ind--;
-
-                        final lastId = draftedIds.removeLast();
-                        final team = pickOwners[ind];
-                        final amount = checkIDSalary(lastId);
-
-                        if (amount >= 0) {
-                          teamBudgets[team] += amount / 1000000.0;
-                        }
-
-                        playerNames[ind] = '';
-                        playerIds.remove(ind);
-                        playerRatings.remove(ind);
-                        chosenPlayers.remove(lastId);
-                      });
-
-                      _resetTimer();
-                      _startTimer();
-                    }
-                  },
-                  child: const Text('Undo'),
-                ),
+                UndoButton(undoPickFunctionality: _undoPickFunctionality),
 
                 const SizedBox(width: 5),
 
