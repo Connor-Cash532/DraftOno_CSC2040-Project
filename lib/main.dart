@@ -2,6 +2,7 @@ import 'dart:collection';
 import 'dart:async';
 import 'package:draft_ono_app/bottom_ui_widgets.dart';
 import 'package:draft_ono_app/draft_grid.dart';
+import 'package:draft_ono_app/id_field_widget.dart';
 import 'package:draft_ono_app/team_headers.dart';
 import 'package:draft_ono_app/timer_widg.dart';
 import 'package:draft_ono_app/trade_widg.dart';
@@ -254,7 +255,7 @@ class _DraftPageState extends State<DraftPage> {
     super.dispose();
   }
 
-  final idCotroller = TextEditingController();
+  final idController = TextEditingController();
   String tempId = "";
   List playerNames = <String>["", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", ""];
   int ind = 0;
@@ -268,7 +269,7 @@ class _DraftPageState extends State<DraftPage> {
   int teamNum = 0;
   // Handles player selection for both Enter and Make Pick.
   void makePick() {
-    tempId = idCotroller.text.trim();
+    tempId = idController.text.trim();
     player = checkIDPlayer(tempId);
     playerSalary = checkIDSalary(tempId);
 
@@ -324,7 +325,7 @@ class _DraftPageState extends State<DraftPage> {
       );
     }
 
-    idCotroller.clear();
+    idController.clear();
     tempId = '';
   }
 
@@ -355,24 +356,6 @@ class _DraftPageState extends State<DraftPage> {
   int get MAX_SECONDS => widget.maxSeconds; // set on the setup page (was a constant 120)
   Timer? tim;
 
-  Widget buildTextField() => TextField( // widget for a text input box that saves the id and checks if it is valid.
-            onChanged: (value) { // saves the content of the box
-              tempId = value;
-              //print(tempId);
-            },
-    //onSubmitted: (value) => print(value),
-      onSubmitted: (value) => makePick(),
-            key: Key('idTextField'),
-            controller: idCotroller,
-            decoration: InputDecoration(
-              border: OutlineInputBorder(),
-              labelText: 'ID',
-              suffixIcon: IconButton(
-                icon: Icon(Icons.close),
-                onPressed: () => idCotroller.clear(),
-              )
-            ),
-          );
     
   @override
   Widget build(BuildContext context) {
@@ -401,7 +384,7 @@ class _DraftPageState extends State<DraftPage> {
                 child: Row(children: [ // Row is a widget that takes in children and places widgets horizontally
                   Padding(padding: EdgeInsets.all(5.0),),
                     Expanded( // expanded causes the child widgets to take up all available horizontal space
-                      child: buildTextField()
+                      child: IdFieldWidget(makePick: makePick, idController: idController)
                     ),
                   Padding(padding: EdgeInsets.all(5.0),),
 
