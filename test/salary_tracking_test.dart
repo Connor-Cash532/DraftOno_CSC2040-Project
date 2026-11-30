@@ -16,6 +16,8 @@ const scotPollard = '15803';    // $9,080,740
 const kevinGarnett = '16010';   // $47,887,316
 const jabariSmith = '18967';    // salary listed as NA
 
+const overCapMessage = 'Not enough salary cap space for this player.';
+
 // ---------- Helpers ----------
 
 // Opens the setup page in a desktop-sized test window so everything fits.
@@ -60,9 +62,10 @@ Future<void> undoPick(WidgetTester tester) async {
   await tester.pump();
 }
 
-// Returns the text shown in a grid square, e.g. "Pick: Carmelo Anthony".
-String? gridText(WidgetTester tester, int index) =>
-    tester.widget<Text>(find.byKey(Key('Grid $index'))).data;
+// Returns the player name shown for a pick. Grid keys follow pick order,
+// so pickIndex 0 is pick #1. An empty string means the pick hasn't been made.
+String? gridText(WidgetTester tester, int pickIndex) =>
+    tester.widget<Text>(find.byKey(Key('Grid $pickIndex'))).data;
 
 // Each pick starts the countdown timer. Letting it run out stops it,
 // so no timer is still running when the test ends.
@@ -97,7 +100,7 @@ void main() {
       // (The $10M tests below show he's rejected under a lower cap.)
       await startDraftWithCap(tester, 50);
       await pickWithEnter(tester, kevinGarnett);
-      expect(gridText(tester, 0), 'Pick: Kevin Garnett');
+      expect(gridText(tester, 0), 'Kevin Garnett');
       await finishTimer(tester);
     });
   });
@@ -108,52 +111,75 @@ void main() {
 
       await pickWithEnter(tester, carmeloAnthony); // $5.5M of $10M
 
-      expect(gridText(tester, 0), 'Pick: Carmelo Anthony');
+      expect(gridText(tester, 0), 'Carmelo Anthony');
+      expect(find.text(overCapMessage), findsNothing);
       await finishTimer(tester);
     });
 
-    testWidgets('A player over the cap is rejected and the grid does not change (Enter key)',
+    testWidgets('A player over the cap is rejected with a message (Enter key)',
         (tester) async {
       await startDraftWithCap(tester, 10);
 
       await pickWithEnter(tester, kevinGarnett); // $47.9M of $10M
 
-      expect(gridText(tester, 0), 'Pick: ');
-      // The same team is still on the clock, so a cheaper player goes in square 0.
+      expect(gridText(tester, 0), '');
+      expect(find.text(overCapMessage), findsOneWidget);
+
+      // The same team is still on the clock, so a cheaper player goes in pick #1.
       await pickWithEnter(tester, carmeloAnthony);
-      expect(gridText(tester, 0), 'Pick: Carmelo Anthony');
+      expect(gridText(tester, 0), 'Carmelo Anthony');
       await finishTimer(tester);
     });
 
-    testWidgets('A player over the cap is rejected and the grid does not change (Make Pick button)',
+    testWidgets('A player over the cap is rejected with a message (Make Pick button)',
         (tester) async {
       await startDraftWithCap(tester, 10);
 
       await pickWithButton(tester, kevinGarnett);
 
-      expect(gridText(tester, 0), 'Pick: ');
+      expect(gridText(tester, 0), '');
+      expect(find.text(overCapMessage), findsOneWidget);
+
       await pickWithButton(tester, carmeloAnthony);
-      expect(gridText(tester, 0), 'Pick: Carmelo Anthony');
+      expect(gridText(tester, 0), 'Carmelo Anthony');
       await finishTimer(tester);
     });
   });
 
   group('Salary tracking (Story 11)', () {
-    testWidgets('A team\'s spending adds up across its picks', (tester) async {
+    testWidgets('Every team starts with the full cap remaining', (tester) async {
       await startDraftWithCap(tester, 10); // 3 teams by default
 
-      // Round 1: one pick for each team.
-      await pickWithEnter(tester, carmeloAnthony); // team 1 spends $5.52M
-      await pickWithEnter(tester, jeffMcInnis);    // team 2
-      await pickWithEnter(tester, mikeDunleavy);   // team 3
+      expect(find.text('\$10.00M remaining'), findsNWidgets(3));
+    });
 
-      // Round 2, team 1: $5.52M + $5.99M = $11.51M, over the $10M cap.
+    testWidgets('A pick lowers only that team\'s remaining salary on screen',
+        (tester) async {
+      await startDraftWithCap(tester, 10);
+
+      await pickWithEnter(tester, carmeloAnthony); // $10M - $5.52M = $4.48M
+
+      expect(find.text('\$4.48M remaining'), findsOneWidget);
+      expect(find.text('\$10.00M remaining'), findsNWidgets(2));
+      await finishTimer(tester);
+    });
+
+    testWidgets('A team\'s spending adds up across its picks', (tester) async {
+      await startDraftWithCap(tester, 10);
+
+      // Snake order with 3 teams: picks #1-3 go to teams 1, 2, 3,
+      // then team 3 picks again at #4.
+      await pickWithEnter(tester, carmeloAnthony); // #1 team 1
+      await pickWithEnter(tester, jeffMcInnis);    // #2 team 2
+      await pickWithEnter(tester, mikeDunleavy);   // #3 team 3 spends $5.70M
+
+      // #4, team 3: $5.70M + $5.99M = $11.69M, over the $10M cap.
       await pickWithEnter(tester, moochieNorris);
-      expect(gridText(tester, 3), 'Pick: ');
+      expect(gridText(tester, 3), '');
 
-      // $5.52M + $4.06M = $9.58M fits, so this pick goes through.
+      // $5.70M + $4.06M = $9.76M fits, so this pick goes through.
       await pickWithEnter(tester, joelPrzybilla);
-      expect(gridText(tester, 3), 'Pick: Joel Przybilla');
+      expect(gridText(tester, 3), 'Joel Przybilla');
       await finishTimer(tester);
     });
 
@@ -165,7 +191,7 @@ void main() {
       // $5.52M + $5.99M would be over the cap if the teams shared one total.
       await pickWithEnter(tester, moochieNorris);
 
-      expect(gridText(tester, 1), 'Pick: Moochie Norris');
+      expect(gridText(tester, 1), 'Moochie Norris');
       await finishTimer(tester);
     });
 
@@ -173,12 +199,13 @@ void main() {
       await startDraftWithCap(tester, 10);
 
       await pickWithEnter(tester, carmeloAnthony); // team 1 spends $5.52M
-      await undoPick(tester);                      // team 1 back to $0
-      expect(gridText(tester, 0), 'Pick: ');
+      await undoPick(tester);                      // team 1 back to $10M
+      expect(gridText(tester, 0), '');
+      expect(find.text('\$10.00M remaining'), findsNWidgets(3));
 
       // $9.08M only fits if the $5.52M was returned ($14.6M otherwise).
       await pickWithEnter(tester, scotPollard);
-      expect(gridText(tester, 0), 'Pick: Scot Pollard');
+      expect(gridText(tester, 0), 'Scot Pollard');
       await finishTimer(tester);
     });
   });
@@ -193,7 +220,8 @@ void main() {
 
       await pickWithEnter(tester, jabariSmith);
 
-      expect(gridText(tester, 0), 'Pick: ');
+      expect(gridText(tester, 0), '');
+      expect(find.text(overCapMessage), findsOneWidget);
     });
   });
 }
