@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:draft_ono_app/bottom_ui_widgets.dart';
 import 'package:draft_ono_app/draft_grid.dart';
 import 'package:draft_ono_app/id_field_widget.dart';
+import 'package:draft_ono_app/submit_pick_widget.dart';
 import 'package:draft_ono_app/team_headers.dart';
 import 'package:draft_ono_app/timer_widg.dart';
 import 'package:draft_ono_app/trade_widg.dart';
@@ -388,15 +389,7 @@ class _DraftPageState extends State<DraftPage> {
                     ),
                   Padding(padding: EdgeInsets.all(5.0),),
 
-                TextButton(
-                  key: const Key('SubmitPickButton'),
-                  style: ButtonStyle(
-                    foregroundColor: WidgetStateProperty.all<Color>(Colors.blue),
-                    backgroundColor: WidgetStateProperty.all<Color>(Colors.red),
-                  ),
-                  onPressed: makePick,
-                  child: const Text('Make Pick'),
-                ),
+                SubmitPickWidget(makePick: makePick),
 
                 const SizedBox(width: 5),
 
