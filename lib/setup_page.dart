@@ -5,7 +5,9 @@ import 'team.dart';
 
 // First screen of the app: choose 3-5 teams and name them before the draft.
 class SetupPage extends StatefulWidget {
-  const SetupPage({super.key});
+  const SetupPage({super.key, this.playMusic = false});
+
+  final bool playMusic; // passed on to the draft page
 
   @override
   State<SetupPage> createState() => _SetupPageState();
@@ -78,6 +80,7 @@ class _SetupPageState extends State<SetupPage> {
           teams: teams,
           maxSeconds: maxSeconds.round(),
           salaryCap: salaryCap.round(),
+          playMusic: widget.playMusic,
         ),
       ),
     );

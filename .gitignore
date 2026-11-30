@@ -46,3 +46,6 @@ app.*.map.json
 
 # Widget Preview related
 .widget_preview/
+
+# Background song is copyrighted; each computer adds its own copy
+assets/music/*.mp3
