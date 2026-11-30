@@ -18,6 +18,10 @@ class _SetupPageState extends State<SetupPage> {
   String? errorMessage;
   double maxSeconds = 120; // pick timer length; Slider values are doubles
   double salaryCap = 110; // default salary cap in millions
+  final List<Color> selectedColors = List<Color>.generate( //stores each teams selected color
+    maxTeams,
+        (i) => teamColors[i],
+  );
 
   // One text box controller per possible team. We keep all five so names
   // aren't lost if the user switches from 5 teams to 3 and back.
@@ -52,6 +56,7 @@ class _SetupPageState extends State<SetupPage> {
 
   void startDraft() {
     final error = validateNames();
+
     if (error != null) {
       setState(() => errorMessage = error);
       return;
@@ -59,11 +64,13 @@ class _SetupPageState extends State<SetupPage> {
 
     final teams = [
       for (int i = 0; i < numTeams; i++)
-        Team(name: nameControllers[i].text.trim(), color: teamColors[i]),
+        Team(
+          name: nameControllers[i].text.trim(),
+          color: selectedColors[i],
+        ),
     ];
 
-    // pushReplacement removes the setup page, so the user can't go back
-    // and change the teams once the draft has started.
+    // Navigate to the draft page with the selected teams.
     Navigator.pushReplacement(
       context,
       MaterialPageRoute(
@@ -98,6 +105,19 @@ class _SetupPageState extends State<SetupPage> {
                 onSelectionChanged: (selection) {
                   setState(() {
                     numTeams = selection.first;
+
+                    final usedColors = <Color>{};
+
+                    for (int i = 0; i < numTeams; i++) {
+                      if (usedColors.contains(selectedColors[i])) {
+                        selectedColors[i] = teamColors.firstWhere(
+                              (color) => !usedColors.contains(color),
+                        );
+                      }
+
+                      usedColors.add(selectedColors[i]);
+                    }
+
                     errorMessage = null;
                   });
                 },
@@ -109,18 +129,51 @@ class _SetupPageState extends State<SetupPage> {
               for (int i = 0; i < numTeams; i++)
                 Padding(
                   padding: const EdgeInsets.only(bottom: 12),
-                  child: TextField(
-                    controller: nameControllers[i],
-                    onChanged: (_) => setState(() => errorMessage = null),
-                    decoration: InputDecoration(
-                      border: const OutlineInputBorder(),
-                      labelText: 'Team ${i + 1}',
-                      // Colored dot shows which color this team gets.
-                      prefixIcon: Icon(Icons.circle, color: teamColors[i]),
-                    ),
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: TextField(
+                          controller: nameControllers[i],
+                          onChanged: (_) => setState(() => errorMessage = null),
+                          decoration: InputDecoration(
+                            border: const OutlineInputBorder(),
+                            labelText: 'Team ${i + 1}',
+                            prefixIcon: Icon(
+                              Icons.circle,
+                              color: selectedColors[i],
+                            ),
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 12),
+                      DropdownButton<Color>(
+                        value: selectedColors[i],
+                        items: [
+                          for (int j = 0; j < teamColors.length; j++)
+                            if (teamColors[j] == selectedColors[i] ||
+                                !selectedColors.take(numTeams).contains(teamColors[j]))
+                              DropdownMenuItem<Color>(
+                                value: teamColors[j],
+                                child: Row(
+                                  children: [
+                                    Icon(Icons.circle, color: teamColors[j]),
+                                    const SizedBox(width: 8),
+                                    Text(teamColorNames[j]),
+                                  ],
+                                ),
+                              ),
+                        ],
+                        onChanged: (color) {
+                          if (color != null) {
+                            setState(() {
+                              selectedColors[i] = color;
+                            });
+                          }
+                        },
+                      ),
+                    ],
                   ),
                 ),
-              const SizedBox(height: 12),
               Text(
                 'Pick timer: ${maxSeconds.round()} seconds',
                 style: const TextStyle(fontSize: 18),
