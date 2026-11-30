@@ -1,14 +1,8 @@
 import 'dart:collection';
-import 'dart:math';
 import 'dart:async';
-import 'package:flutter/services.dart' show rootBundle, ByteData;
+import 'package:flutter/services.dart' show rootBundle;
 import 'package:flutter/material.dart';
-import 'package:flutter/rendering.dart';
-import 'package:path_provider/path_provider.dart';
-import 'package:csv/csv.dart';
-
 import 'package:excel_plus/excel_plus.dart' hide Border;
-import 'sophia_features.dart';
 import 'setup_page.dart';
 import 'team.dart';
  
@@ -30,8 +24,6 @@ Future <List<HashMap<String, dynamic>>> readExcel() async { // Function reads th
     }
 
     final id = row['ID'].toString();
-    playerSalaries[id] =  // reads the players salary
-        int.tryParse(row['Salary'].toString()) ?? 0;
 
     double stat(String column) =>
         double.tryParse(row[column].toString()) ?? 0;
@@ -65,8 +57,6 @@ Future <List<HashMap<String, dynamic>>> readExcel() async { // Function reads th
 late final HashMap<String, String> ids;
 late final HashMap<String, int> salary;
 final Map<String, String> playerGrades = {};
-final Map<String, int> playerSalaries = {}; // player's salary in dollars.
-
 
 Future<void> main() async{
   List<HashMap<String, dynamic>> idAndSalaryList = await readExcel();
@@ -404,7 +394,6 @@ class _DraftPageState extends State<DraftPage> {
       return numTeams - 1 - position;
     }
   }
-  late double maxSalary;
   String checkIDPlayer(String id){
     if(ids.containsKey(id)){
       return ids[id] ?? 'Temp';
@@ -442,7 +431,6 @@ class _DraftPageState extends State<DraftPage> {
     );
 
     // convert salary cap from millions to dollars
-    maxSalary = widget.salaryCap * 1000000.0;
   }
 
   @override
@@ -459,73 +447,72 @@ class _DraftPageState extends State<DraftPage> {
   List<String> draftedIds = []; // tracks IDs so undo removes the correct player
   Map<int, String> playerIds = {}; // player ID
   HashMap<String, String> chosenPlayers = HashMap<String, String>();
-  List<double> teamSalarySpace = List<double>.filled(5, 0);
 
   String player = "";
   int playerSalary = 0;
   int teamNum = 0;
+  // Handles player selection for both Enter and Make Pick.
+  void makePick() {
+    tempId = idCotroller.text.trim();
+    player = checkIDPlayer(tempId);
+    playerSalary = checkIDSalary(tempId);
+
+    if (ind < totalPicks &&
+        player != 'Temp' &&
+        !chosenPlayers.containsKey(tempId)) {
+
+      teamNum = pickOwners[ind];
+
+      if (playerSalary < 0 ||
+          playerSalary / 1000000.0 > teamBudgets[teamNum]) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Not enough salary cap space for this player.'),
+            backgroundColor: Colors.red,
+          ),
+        );
+      } else {
+        setState(() {
+          chosenPlayers[tempId] = player;
+          playerNames[ind] = player;
+          playerIds[ind] = tempId;
+          playerRatings[ind] = playerGrades[tempId] ?? 'F';
+          draftedIds.add(tempId);
+          teamBudgets[teamNum] -= playerSalary / 1000000.0;
+          actionHistory.add('pick');
+          ind++;
+        });
+
+        _resetTimer();
+        _startTimer();
+      }
+    } else if (player == 'Temp') {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Invalid Player ID. Please enter a valid ID.'),
+          backgroundColor: Colors.red,
+        ),
+      );
+    } else if (chosenPlayers.containsKey(tempId)) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('This player has already been drafted!'),
+          backgroundColor: Colors.red,
+        ),
+      );
+    }
+
+    idCotroller.clear();
+    tempId = '';
+  }
 
   Widget buildTextField() =>  TextField( // widget for a text input box that saves the id and checks if it is valid.
             onChanged: (value) { // saves the content of the box
               tempId = value;
               //print(tempId);
             },
-            //onSubmitted: (value) => print(value),
-    onSubmitted: (value) {
-      tempId = value;
-      player = checkIDPlayer(tempId);
-      playerSalary = checkIDSalary(tempId);
-
-      if (ind < totalPicks &&
-          player != 'Temp' &&
-          !chosenPlayers.containsKey(tempId)) {
-
-        // use the actual owner of the pick
-        teamNum = pickOwners[ind];
-
-        // check that the player fits under the salary cap
-        if (playerSalary < 0 ||
-            playerSalary / 1000000.0 > teamBudgets[teamNum]) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(
-              content: Text('Not enough salary cap space for this player.'),
-              backgroundColor: Colors.red,
-            ),
-          );
-        } else {
-          setState(() {
-            chosenPlayers[tempId] = player;
-            playerNames[ind] = player;
-            playerIds[ind] = tempId;
-            playerRatings[ind] = playerGrades[tempId] ?? 'F';
-            draftedIds.add(tempId);
-            teamSalarySpace[teamNum] += playerSalary;
-            teamBudgets[teamNum] -= playerSalary / 1000000.0;
-            actionHistory.add('pick');
-            ind++;
-          });
-
-          _resetTimer();
-          _startTimer();
-        }
-      } else if (player == 'Temp') {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('Invalid Player ID. Please enter a valid ID.'),
-            backgroundColor: Colors.red,
-          ),
-        );
-      } else if (chosenPlayers.containsKey(tempId)) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('This player has already been drafted!'),
-            backgroundColor: Colors.red,
-          ),
-        );
-      }
-
-      idCotroller.clear();
-    },
+    //onSubmitted: (value) => print(value),
+      onSubmitted: (value) => makePick(),
             key: Key('idTextField'),
             controller: idCotroller,
             decoration: InputDecoration(
@@ -644,7 +631,7 @@ class _DraftPageState extends State<DraftPage> {
                           children: [
                     Text(
                       isPicked ? playerNames[pickIndex] : '',
-                      key: Key("Grid $index"),
+                      key: Key("Grid $pickIndex"),
                       style: TextStyle(
                         color: isPicked ? Colors.white : Colors.black87,
                         fontSize: 15,
@@ -813,48 +800,7 @@ class _DraftPageState extends State<DraftPage> {
                       foregroundColor: WidgetStateProperty.all<Color>(Colors.blue),
                       backgroundColor: WidgetStateProperty.all<Color>(Colors.red),
                     ),
-                    onPressed: () {
-                      player = checkIDPlayer(tempId);
-                      playerSalary = checkIDSalary(tempId);
-
-                      if (ind < totalPicks &&
-                          player != 'Temp' &&
-                          !chosenPlayers.containsKey(tempId)) {
-
-                        // get the actual team that owns the pick
-                        teamNum = pickOwners[ind];
-
-                        // check the team's remaining salary budget
-                        if (playerSalary < 0 ||
-                            playerSalary / 1000000.0 > teamBudgets[teamNum]) {
-                          ScaffoldMessenger.of(context).showSnackBar(
-                            const SnackBar(
-                              content: Text('Not enough salary cap space for this player.'),
-                              backgroundColor: Colors.red,
-                            ),
-                          );
-                        } else {
-                          setState(() {
-                            playerNames[ind] = player;
-                            playerIds[ind] = tempId;
-                            playerRatings[ind] = playerGrades[tempId] ?? 'F';
-                            chosenPlayers[tempId] = player;
-                            draftedIds.add(tempId);
-
-                            teamSalarySpace[teamNum] += playerSalary;
-                            teamBudgets[teamNum] -= playerSalary / 1000000.0;
-
-                            actionHistory.add('pick');
-                            ind++;
-                          });
-
-                          _resetTimer();
-                          _startTimer();
-                        }
-                      }
-
-                      idCotroller.clear();
-                    },
+                    onPressed: makePick,
                     child: const Text('Make Pick'),
                   ),
 
@@ -878,7 +824,6 @@ class _DraftPageState extends State<DraftPage> {
                         final amount = checkIDSalary(lastId);
 
                         if (amount >= 0) {
-                          teamSalarySpace[team] -= amount;
                           teamBudgets[team] += amount / 1000000.0;
                         }
 

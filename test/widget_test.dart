@@ -8,11 +8,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'dart:collection';
-
 import 'package:draft_ono_app/main.dart';
-import 'package:draft_ono_app/setup_page.dart';
-import 'package:draft_ono_app/team.dart';
-
 import 'timer_setting_test.dart';
 void main() {
 
