@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:draft_ono_app/bottom_ui_widgets.dart';
 import 'package:draft_ono_app/draft_grid.dart';
 import 'package:draft_ono_app/id_field_widget.dart';
+import 'package:draft_ono_app/music_button.dart';
 import 'package:draft_ono_app/submit_pick_widget.dart';
 import 'package:draft_ono_app/team_headers.dart';
 import 'package:draft_ono_app/timer_widg.dart';
@@ -388,6 +389,11 @@ class _DraftPageState extends State<DraftPage> {
         _startTimer();
       }
   }
+
+  void _musicFunctionality() async{
+    await music!.toggle();
+    if (mounted) setState(() {});
+  }
     
   @override
   Widget build(BuildContext context) {
@@ -418,49 +424,28 @@ class _DraftPageState extends State<DraftPage> {
                     Expanded( // expanded causes the child widgets to take up all available horizontal space
                       child: IdFieldWidget(makePick: makePick, idController: idController)
                     ),
-                  Padding(padding: EdgeInsets.all(5.0),),
-
+                Padding(padding: EdgeInsets.all(5.0),),
                 SubmitPickWidget(makePick: makePick),
-
                 const SizedBox(width: 5),
-
                 UndoButton(undoPickFunctionality: _undoPickFunctionality),
-
                 const SizedBox(width: 5),
-
-                TradeWidget(timeLeft: timeLeft
-                , startTimer: _startTimer
-                , resetTimer: _resetTimer
-                , tim: tim
-                , teams: widget.teams
-                , totalPicks: totalPicks
-                , pickOwners: pickOwners
-                , teamBudgets: teamBudgets
-                , ind: ind
-                , context: context
-                , tradePicks: tradePicks),
-
+                TradeWidget(timeLeft: timeLeft, startTimer: _startTimer, resetTimer: _resetTimer, tim: tim
+                  , teams: widget.teams, totalPicks: totalPicks, pickOwners: pickOwners, teamBudgets: teamBudgets, ind: ind
+                  , context: context, tradePicks: tradePicks),
+                
                 // Play/pause button for the background music
                 if (music != null) ...[
                   const SizedBox(width: 5),
-                  TextButton(
-                    key: const Key('MusicButton'),
-                    onPressed: () async {
-                      await music!.toggle();
-                      if (mounted) setState(() {});
-                    },
-                    child: Text(music!.isPlaying ? 'Pause Music' : 'Play Music'),
-                  ),
+                  MusicButton(musicFunctionality: _musicFunctionality, music: music)
                 ],
-
                 const SizedBox(width: 5),
                 TimerWidget(timeLeft: timeLeft, resetTimer: _resetTimer, startTimer: _startTimer, tim: tim)
-                                  ],
-                                ),
-                ),
-              ],
+                ],
+              ),
             ),
-          ),
-                      );
-                    }
-                  }
+          ],
+        ),
+      ),
+    );
+  }
+}
