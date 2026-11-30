@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/services.dart' show rootBundle;
 import 'package:flutter/material.dart';
 import 'package:excel_plus/excel_plus.dart' hide Border;
+import 'music.dart';
 import 'setup_page.dart';
 import 'team.dart';
  
@@ -74,7 +75,7 @@ class MainDraftPage extends StatelessWidget {
   Widget build(BuildContext context) {
     // The app now opens on the setup page; it navigates to DraftPage
     // once the teams are chosen.
-    return const MaterialApp(home: SetupPage());
+    return const MaterialApp(home: SetupPage(playMusic: true));
   }
 }
 
@@ -84,11 +85,13 @@ class DraftPage extends StatefulWidget {
     required this.teams,
     this.maxSeconds = 120,
     this.salaryCap = 110,
+    this.playMusic = false,
   });
 
   final List<Team> teams; // teams chosen on the setup page (3 to 5)
   final int maxSeconds;   // pick timer length chosen on the setup page
   final int salaryCap;    // salary cap chosen on the setup page (in millions)
+  final bool playMusic;   // true in the real app; tests leave it off (no audio device)
 
   @override
   State<DraftPage> createState() => _DraftPageState();
@@ -99,6 +102,7 @@ class _DraftPageState extends State<DraftPage> {
 
   late int numTeams;   // number of columns in the grid
   late int totalPicks; // numTeams * rounds
+  DraftMusic? music;   // background music; null when music is turned off
   late List<int> pickOwners; // current owner of each pick
   late List<double> teamBudgets;  // each teams remaining money (millions)
   final List<TradeRecord> tradeHistory = []; // stores completed trades
@@ -415,6 +419,14 @@ class _DraftPageState extends State<DraftPage> {
     super.initState();
     _controller = TextEditingController();
 
+    // start the background music when the draft begins (Story 14)
+    if (widget.playMusic) {
+      music = DraftMusic();
+      music!.start().then((_) {
+        if (mounted) setState(() {}); // update the button label
+      });
+    }
+
     numTeams = widget.teams.length;
     totalPicks = numTeams * rounds;
 
@@ -436,6 +448,8 @@ class _DraftPageState extends State<DraftPage> {
   @override
   void dispose() {
     _controller.dispose();
+    tim?.cancel();     // stop the pick timer when the draft page closes
+    music?.dispose();  // stop the music when the draft page closes
     super.dispose();
   }
 
@@ -485,6 +499,13 @@ class _DraftPageState extends State<DraftPage> {
 
         _resetTimer();
         _startTimer();
+
+        // the last pick finishes the draft, so the music stops
+        if (ind >= totalPicks) {
+          music?.stop().then((_) {
+            if (mounted) setState(() {});
+          });
+        }
       }
     } else if (player == 'Temp') {
       ScaffoldMessenger.of(context).showSnackBar(
@@ -846,6 +867,19 @@ class _DraftPageState extends State<DraftPage> {
                   onPressed: showTradeDialog,
                   child: const Text('Trade'),
                 ),
+
+                // Play/pause button for the background music
+                if (music != null) ...[
+                  const SizedBox(width: 5),
+                  TextButton(
+                    key: const Key('MusicButton'),
+                    onPressed: () async {
+                      await music!.toggle();
+                      if (mounted) setState(() {});
+                    },
+                    child: Text(music!.isPlaying ? 'Pause Music' : 'Play Music'),
+                  ),
+                ],
 
                 const SizedBox(width: 5),
                 timerB(context),
