@@ -1,11 +1,21 @@
 import 'dart:collection';
 import 'dart:async';
+import 'package:draft_ono_app/bottom_ui_widgets.dart';
+import 'package:draft_ono_app/draft_grid.dart';
+import 'package:draft_ono_app/id_field_widget.dart';
+import 'package:draft_ono_app/music_button.dart';
+import 'package:draft_ono_app/submit_pick_widget.dart';
+import 'package:draft_ono_app/team_headers.dart';
+import 'package:draft_ono_app/timer_widg.dart';
+import 'package:draft_ono_app/trade_widg.dart';
+import 'package:draft_ono_app/undo_button.dart';
 import 'package:flutter/services.dart' show rootBundle;
 import 'package:flutter/material.dart';
 import 'package:excel_plus/excel_plus.dart' hide Border;
 import 'music.dart';
 import 'setup_page.dart';
 import 'team.dart';
+import 'trade_record.dart';
  
 Future <List<HashMap<String, dynamic>>> readExcel() async { // Function reads the file Master.xlsx in the assets folder
   WidgetsFlutterBinding.ensureInitialized();
@@ -182,211 +192,6 @@ class _DraftPageState extends State<DraftPage> {
     _startTimer();
   }
 
-  // Trading pick and money
-  Future<void> showTradeDialog() async {
-    if (ind >= totalPicks) return;
-
-    final currentTeam = pickOwners[ind];
-    final moneyController = TextEditingController();
-
-    // Find future picks owned by other teams
-    final availablePicks = [
-      for (int i = ind + 1; i < totalPicks; i++)
-        if (pickOwners[i] != currentTeam) i,
-    ];
-
-    if (availablePicks.isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('No available picks to trade.'),
-        ),
-      );
-      moneyController.dispose();
-      return;
-    }
-
-    int selectedPick = availablePicks.first;
-    String? tradeError;
-
-    // Remember whether the timer was running
-    final wasRunning = tim?.isActive ?? false;
-    tim?.cancel();
-
-    final traded = await showDialog<bool>(
-      context: context,
-      builder: (dialogContext) {
-        return StatefulBuilder(
-          builder: (context, setDialogState) {
-            final otherTeam = pickOwners[selectedPick];
-
-            return AlertDialog(
-              title: const Text('Trade Pick'),
-              content: SizedBox(
-                width: 400,
-                child: SingleChildScrollView(
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        'Current Pick #${ind + 1}: '
-                            '${widget.teams[currentTeam].name}',
-                        style: const TextStyle(
-                          fontWeight: FontWeight.bold,
-                        ),
-                      ),
-
-                      const SizedBox(height: 20),
-                      const Text('Trade for:'),
-
-                      DropdownButton<int>(
-                        isExpanded: true,
-                        value: selectedPick,
-                        items: [
-                          for (final pick in availablePicks)
-                            DropdownMenuItem<int>(
-                              value: pick,
-                              child: Row(
-                                children: [
-                                  Icon(
-                                    Icons.circle,
-                                    color: widget
-                                        .teams[pickOwners[pick]].color,
-                                  ),
-                                  const SizedBox(width: 8),
-                                  Expanded(
-                                    child: Text(
-                                      'Pick #${pick + 1} - '
-                                          '${widget.teams[pickOwners[pick]].name}',
-                                      overflow: TextOverflow.ellipsis,
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ),
-                        ],
-                        onChanged: (value) {
-                          if (value != null) {
-                            setDialogState(() {
-                              selectedPick = value;
-                              tradeError = null;
-                            });
-                          }
-                        },
-                      ),
-
-                      const SizedBox(height: 12),
-
-                      Text(
-                        '${widget.teams[otherTeam].name} has '
-                            '\$${teamBudgets[otherTeam].toStringAsFixed(2)}M available.',
-                      ),
-
-                      const SizedBox(height: 16),
-
-                      TextField(
-                        controller: moneyController,
-                        keyboardType: TextInputType.number,
-                        decoration: const InputDecoration(
-                          labelText: 'Money (in millions)',
-                          border: OutlineInputBorder(),
-                        ),
-                        onChanged: (_) {
-                          setDialogState(() => tradeError = null);
-                        },
-                      ),
-
-                      const SizedBox(height: 16),
-                      const Divider(),
-
-                      const Text(
-                        'Trade Summary',
-                        style: TextStyle(fontWeight: FontWeight.bold),
-                      ),
-
-                      const SizedBox(height: 8),
-
-                      Text(
-                        '${widget.teams[currentTeam].name} receives '
-                            'Pick #${selectedPick + 1} and '
-                            '\$${moneyController.text.isEmpty ? "0" : moneyController.text}M.',
-                      ),
-
-                      const SizedBox(height: 8),
-
-                      Text(
-                        '${widget.teams[otherTeam].name} receives '
-                            'Pick #${ind + 1}.',
-                      ),
-
-                      if (tradeError != null)
-                        Padding(
-                          padding: const EdgeInsets.only(top: 12),
-                          child: Text(
-                            tradeError!,
-                            style: const TextStyle(color: Colors.red),
-                          ),
-                        ),
-                    ],
-                  ),
-                ),
-              ),
-
-              actions: [
-                TextButton(
-                  onPressed: () {
-                    Navigator.pop(dialogContext, false);
-                  },
-                  child: const Text('Cancel'),
-                ),
-
-                ElevatedButton(
-                  onPressed: () {
-                    final money = int.tryParse(
-                      moneyController.text.trim(),
-                    );
-
-                    if (money == null || money <= 0) {
-                      setDialogState(() {
-                        tradeError = 'Enter a positive whole number.';
-                      });
-                      return;
-                    }
-
-                    if (money > teamBudgets[otherTeam]) {
-                      setDialogState(() {
-                        tradeError = 'This team does not have enough money.';
-                      });
-                      return;
-                    }
-
-                    final success = tradePicks(selectedPick, money);
-
-                    if (success) {
-                      Navigator.pop(dialogContext, true);
-                    } else {
-                      setDialogState(() {
-                        tradeError = 'This trade is not valid.';
-                      });
-                    }
-                  },
-                  child: const Text('Confirm Trade'),
-                ),
-              ],
-            );
-          },
-        );
-      },
-    );
-
-    // Resume the timer after cancellation only if it was running before
-    if (mounted && traded != true && wasRunning) {
-      _startTimer();
-    }
-
-    moneyController.dispose();
-  }
-
   // Snake draft order
   int teamIndexForPick(int pickIndex) {
     final round = pickIndex ~/ numTeams;
@@ -397,19 +202,6 @@ class _DraftPageState extends State<DraftPage> {
     } else {
       return numTeams - 1 - position;
     }
-  }
-  String checkIDPlayer(String id){
-    if(ids.containsKey(id)){
-      return ids[id] ?? 'Temp';
-    }
-    return "Temp";
-  }
-
-  int checkIDSalary(String id){
-    if(salary.containsKey(id)){
-      return salary[id] ?? 0;
-    }
-    return -1;
   }
 
   late TextEditingController _controller;
@@ -453,7 +245,7 @@ class _DraftPageState extends State<DraftPage> {
     super.dispose();
   }
 
-  final idCotroller = TextEditingController();
+  final idController = TextEditingController();
   String tempId = "";
   List playerNames = <String>["", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", ""];
   int ind = 0;
@@ -465,9 +257,24 @@ class _DraftPageState extends State<DraftPage> {
   String player = "";
   int playerSalary = 0;
   int teamNum = 0;
+
+  String checkIDPlayer(String id){
+    if(ids.containsKey(id)){
+      return ids[id] ?? 'Temp';
+    }
+    return "Temp";
+  }
+
+  int checkIDSalary(String id){
+    if(salary.containsKey(id)){
+      return salary[id] ?? 0;
+    }
+    return -1;
+  }
+
   // Handles player selection for both Enter and Make Pick.
   void makePick() {
-    tempId = idCotroller.text.trim();
+    tempId = idController.text.trim();
     player = checkIDPlayer(tempId);
     playerSalary = checkIDSalary(tempId);
 
@@ -523,181 +330,10 @@ class _DraftPageState extends State<DraftPage> {
       );
     }
 
-    idCotroller.clear();
+    idController.clear();
     tempId = '';
   }
 
-  Widget buildTextField() =>  TextField( // widget for a text input box that saves the id and checks if it is valid.
-            onChanged: (value) { // saves the content of the box
-              tempId = value;
-              //print(tempId);
-            },
-    //onSubmitted: (value) => print(value),
-      onSubmitted: (value) => makePick(),
-            key: Key('idTextField'),
-            controller: idCotroller,
-            decoration: InputDecoration(
-              border: OutlineInputBorder(),
-              labelText: 'ID',
-              suffixIcon: IconButton(
-                icon: Icon(Icons.close),
-                onPressed: () => idCotroller.clear(),
-              )
-            ),
-          );
-
-  // displays team's name and remaining salary cap
-  Widget teamHeaders() => Row(
-    children: [
-      for (int i = 0; i < widget.teams.length; i++)
-        Expanded(
-          child: Padding(
-            padding: const EdgeInsets.all(2.0),
-            child: Container(
-              padding: const EdgeInsets.symmetric(vertical: 8.0),
-              decoration: BoxDecoration(
-                color: widget.teams[i].color,
-                borderRadius: BorderRadius.circular(10.0),
-              ),
-              child: Column(
-                children: [
-                  // team name
-                  Text(
-                    widget.teams[i].name,
-                    textAlign: TextAlign.center,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
-                      color: Colors.white,
-                      fontSize: 16,
-                      fontWeight: FontWeight.bold,
-                    ),
-                  ),
-
-                  const SizedBox(height: 4),
-
-                  // remaining salary cap
-                  Text(
-                    '\$${teamBudgets[i].toStringAsFixed(2)}M remaining',
-                    textAlign: TextAlign.center,
-                    style: const TextStyle(
-                      color: Colors.white,
-                      fontSize: 13,
-                      fontWeight: FontWeight.w500,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ),
-        ),
-    ],
-  );
-
-  Widget gridB(BuildContext context) => GridView.builder( //Grid Widget
-    physics: const NeverScrollableScrollPhysics(),
-    gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-      crossAxisCount: numTeams,
-      crossAxisSpacing: 0,
-      mainAxisSpacing: 0,
-      mainAxisExtent: MediaQuery.of(context).size.height * 0.65 / rounds,
-    ),
-    // lowered from 0.085 to leave room for the team name row
-
-    itemCount: totalPicks, //# of teams times 10
-    shrinkWrap: true, //causes the grid to be not scrollable if it does not fit in the screen size
-    itemBuilder: (context, index) {
-      // teams in fixed columns
-      final column = index % numTeams;
-      final round = index ~/ numTeams;
-
-      // snake draft order
-      final pickIndex = round * numTeams +
-          (round.isEven ? column : numTeams - 1 - column);
-
-      final team = widget.teams[pickOwners[pickIndex]]; // team that currently owns the pick
-      final isPicked = pickIndex < ind;
-      final isCurrentPick = pickIndex == ind;
-          return Padding( //Padding widget that adds padding between the grid boxes
-            padding: const EdgeInsets.all(2.0),
-            child: Container( // grid item
-              decoration: BoxDecoration(
-                color: isPicked
-                    ? Color.lerp(team.color, Colors.white, 0.15)!
-                    : Color.lerp(team.color, Colors.white, 0.78)!,
-                // thick border marks the pick currently on the clock
-                border: isCurrentPick
-                    ? Border.all(color: const Color(0xFF344054), width: 2.5)
-                    : null,
-                borderRadius: BorderRadius.circular(10.0), // rounds the edges for the grid item
-              ),
-              child: Center(
-                child: Row(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    SizedBox(
-                      width: 38,
-                      child: Text(
-                        '#${pickIndex + 1}',
-                        textAlign: TextAlign.center,
-                        style: TextStyle(
-                          color: isPicked ? Colors.white : Colors.black54,
-                          fontSize: 12,
-                          fontWeight: FontWeight.bold,
-                        ),
-                      ),
-                    ),
-                    Expanded(
-                      child: Column(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                          children: [
-                    Text(
-                      isPicked ? playerNames[pickIndex] : '',
-                      key: Key("Grid $pickIndex"),
-                      style: TextStyle(
-                        color: isPicked ? Colors.white : Colors.black87,
-                        fontSize: 15,
-                        fontWeight: FontWeight.bold,
-                      ),
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                    // Display the player's ID under their name.
-                    if (isPicked)
-                      Text(
-                        playerIds[pickIndex] ?? '',
-                        style: const TextStyle(
-                          color: Colors.white,
-                          fontSize: 10,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                if (isPicked)
-                Container(
-                width: 30,
-                height: 30,
-                margin: const EdgeInsets.only(right: 8),
-                alignment: Alignment.center,
-                decoration: BoxDecoration
-                  (color: Colors.black26,
-                  borderRadius: BorderRadius.circular(6),
-                ),
-                child: Text(
-                 playerRatings[pickIndex] ?? 'N/A',
-                        style: const TextStyle(
-                          color: Colors.white,
-                          fontSize: 20,
-                          fontWeight: FontWeight.bold,
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-          );
-          },
-        );
 
   void _startTimer(){
       tim?.cancel();
@@ -724,67 +360,40 @@ class _DraftPageState extends State<DraftPage> {
   late int timeLeft = MAX_SECONDS; // late so it can read MAX_SECONDS from the widget
   int get MAX_SECONDS => widget.maxSeconds; // set on the setup page (was a constant 120)
   Timer? tim;
-  Widget timerB(BuildContext context){    
-    return Container(
-      //height: MediaQuery.of(context).size.height * 0.15,
-      decoration: BoxDecoration(
-        color: Colors.blue, 
-        borderRadius: BorderRadius.circular(20.0), 
-      ),
-      child:
-      Column(
-        children: [
-            Text(
-              style: TextStyle( fontSize: MediaQuery.of(context).size.height * 0.05),
-              timeLeft.toString(),
-            ),
-          SizedBox(
-            child: Row(
-              children: [
-                Padding(padding: EdgeInsets.all(5.0),),
-                TextButton(
-                  onPressed: () {
-                    _startTimer();
-                  },
-                  style: ButtonStyle( // Make pick that when pressed submits the ID entered in the text box to be the team pick
-                    foregroundColor: WidgetStateProperty.all<Color>(Colors.blue),
-                    backgroundColor: WidgetStateProperty.all<Color>(Colors.red)
-                  ),
-                  child: Text("Start"),
-                ),
-                Padding(padding: EdgeInsets.all(5.0),),
-                TextButton(
-                  onPressed: () {
-                    _resetTimer();
-                  },
-                  style: ButtonStyle( // Make pick that when pressed submits the ID entered in the text box to be the team pick
-                    foregroundColor: WidgetStateProperty.all<Color>(Colors.blue),
-                    backgroundColor: WidgetStateProperty.all<Color>(Colors.red)
-                  ),
-                  child: Text("Reset"),
-                ),
-                Padding(padding: EdgeInsets.all(5.0),),
-                TextButton(
-                  onPressed: () {
-                    tim?.cancel();
-                  },
-                  style: ButtonStyle( // Make pick that when pressed submits the ID entered in the text box to be the team pick
-                    foregroundColor: WidgetStateProperty.all<Color>(Colors.blue),
-                    backgroundColor: WidgetStateProperty.all<Color>(Colors.red),
-                  ),
-                  child: Text("Pause"),
-                ),
-                Padding(padding: EdgeInsets.all(5.0),),
-              ],
-            ),
-          ),
-          Padding(padding: EdgeInsets.all(5.0),),
-        ],
-      ),
-    );
-    
+
+  void _undoPickFunctionality(){
+    if (actionHistory.isEmpty) return;
+      final lastAction = actionHistory.removeLast();
+
+      if (lastAction == 'trade') {
+        undoTrade();
+      } else if (lastAction == 'pick' && ind > 0) {
+        setState(() {
+          ind--;
+
+          final lastId = draftedIds.removeLast();
+          final team = pickOwners[ind];
+          final amount = checkIDSalary(lastId);
+
+          if (amount >= 0) {
+            teamBudgets[team] += amount / 1000000.0;
+          }
+
+          playerNames[ind] = '';
+          playerIds.remove(ind);
+          playerRatings.remove(ind);
+          chosenPlayers.remove(lastId);
+        });
+
+        _resetTimer();
+        _startTimer();
+      }
   }
 
+  void _musicFunctionality() async{
+    await music!.toggle();
+    if (mounted) setState(() {});
+  }
     
   @override
   Widget build(BuildContext context) {
@@ -798,10 +407,12 @@ class _DraftPageState extends State<DraftPage> {
               Padding(padding: EdgeInsets.all(16.0),
                 child: Column(
                   children: [
-                    teamHeaders(),
+                    TeamHeaders(teams: widget.teams, budgets: teamBudgets),
                     SizedBox(
                       height: MediaQuery.of(context).size.height * 0.65,
-                      child: gridB(context),
+                      child: DraftGrid(teams: widget.teams, rounds: rounds, budgets: teamBudgets, totalPicks: totalPicks,
+                        pickOwners: pickOwners, currentInd: ind, playerNames: playerNames, playerIds: playerIds,
+                        playerRatings: playerRatings),
                     ),
                   ],
                 ),
@@ -811,101 +422,30 @@ class _DraftPageState extends State<DraftPage> {
                 child: Row(children: [ // Row is a widget that takes in children and places widgets horizontally
                   Padding(padding: EdgeInsets.all(5.0),),
                     Expanded( // expanded causes the child widgets to take up all available horizontal space
-                      child: buildTextField()
+                      child: IdFieldWidget(makePick: makePick, idController: idController)
                     ),
-                  Padding(padding: EdgeInsets.all(5.0),),
-
-                  TextButton(
-                    key: const Key('SubmitPickButton'),
-                    style: ButtonStyle(
-                      foregroundColor: WidgetStateProperty.all<Color>(Colors.blue),
-                      backgroundColor: WidgetStateProperty.all<Color>(Colors.red),
-                    ),
-                    onPressed: makePick,
-                    child: const Text('Make Pick'),
-                  ),
-
-                  const SizedBox(width: 5),
-
-                TextButton(
-                  key: const Key('UndoPickButton'),
-                  onPressed: () {
-                    if (actionHistory.isEmpty) return;
-
-                    final lastAction = actionHistory.removeLast();
-
-                    if (lastAction == 'trade') {
-                      undoTrade();
-                    } else if (lastAction == 'pick' && ind > 0) {
-                      setState(() {
-                        ind--;
-
-                        final lastId = draftedIds.removeLast();
-                        final team = pickOwners[ind];
-                        final amount = checkIDSalary(lastId);
-
-                        if (amount >= 0) {
-                          teamBudgets[team] += amount / 1000000.0;
-                        }
-
-                        playerNames[ind] = '';
-                        playerIds.remove(ind);
-                        playerRatings.remove(ind);
-                        chosenPlayers.remove(lastId);
-                      });
-
-                      _resetTimer();
-                      _startTimer();
-                    }
-                  },
-                  child: const Text('Undo'),
-                ),
-
+                Padding(padding: EdgeInsets.all(5.0),),
+                SubmitPickWidget(makePick: makePick),
                 const SizedBox(width: 5),
-
-                TextButton(
-                  onPressed: showTradeDialog,
-                  child: const Text('Trade'),
-                ),
-
+                UndoButton(undoPickFunctionality: _undoPickFunctionality),
+                const SizedBox(width: 5),
+                TradeWidget(timeLeft: timeLeft, startTimer: _startTimer, resetTimer: _resetTimer, tim: tim
+                  , teams: widget.teams, totalPicks: totalPicks, pickOwners: pickOwners, teamBudgets: teamBudgets, ind: ind
+                  , context: context, tradePicks: tradePicks),
+                
                 // Play/pause button for the background music
                 if (music != null) ...[
                   const SizedBox(width: 5),
-                  TextButton(
-                    key: const Key('MusicButton'),
-                    onPressed: () async {
-                      await music!.toggle();
-                      if (mounted) setState(() {});
-                    },
-                    child: Text(music!.isPlaying ? 'Pause Music' : 'Play Music'),
-                  ),
+                  MusicButton(musicFunctionality: _musicFunctionality, music: music)
                 ],
-
                 const SizedBox(width: 5),
-                timerB(context),
-                                  ],
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                      );
-                    }
-                  }
-
-// trade record: used for reversing a trade
-class TradeRecord {
-  final int currentPickIndex; // current pick being traded right now
-  final int laterPickIndex;   // later pick
-  final int currentTeam;      // tram originally on the clock
-  final int otherTeam;        // tram paying money for the current pick
-  final int money;            // amount of money traded
-
-  TradeRecord({
-    required this.currentPickIndex,
-    required this.laterPickIndex,
-    required this.currentTeam,
-    required this.otherTeam,
-    required this.money,
-  });
+                TimerWidget(timeLeft: timeLeft, resetTimer: _resetTimer, startTimer: _startTimer, tim: tim)
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
 }
